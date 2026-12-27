@@ -1,56 +1,95 @@
 package com.nhom12.library.ui;
 
+import com.nhom12.library.dao.AuthorDAO;
+import com.nhom12.library.dao.CategoryDAO;
+import com.nhom12.library.model.Author;
+import com.nhom12.library.model.Category;
 import java.awt.*;
-import java.util.function.Predicate;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.function.ToIntFunction;
 import javax.swing.*;
 
-/** Quản lý nhanh Thể loại & Tác giả (dữ liệu giả lập, J12-07 sẽ nối DB). */
+/** Thêm/Sửa/Xóa Thể loại & Tác giả trong LibraryDB. */
 public class CategoryAuthorPanel extends JPanel {
 
-    public CategoryAuthorPanel(DefaultComboBoxModel<String> categories, DefaultComboBoxModel<String> authors,
-                               Predicate<String> categoryInUse, Predicate<String> authorInUse) {
+    private interface DbAction { void run() throws Exception; }
+    private interface Rename { void run(int id, String name) throws Exception; }
+    private interface Insert { void run(String name) throws Exception; }
+    private interface Delete { void run(int id) throws Exception; }
+
+    private final DefaultListModel<Category> categories = new DefaultListModel<>();
+    private final DefaultListModel<Author> authors = new DefaultListModel<>();
+    private final Runnable onChange;
+
+    public CategoryAuthorPanel(Runnable onChange) {
         super(new GridLayout(1, 2, 16, 0));
+        this.onChange = onChange;
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        add(createList("Thể loại", categories, categoryInUse));
-        add(createList("Tác giả", authors, authorInUse));
+        CategoryDAO c = new CategoryDAO();
+        AuthorDAO a = new AuthorDAO();
+        add(createList("Thể loại", categories, Category::getCategoryId, c::insert, c::update, c::delete));
+        add(createList("Tác giả", authors, Author::getAuthorId, a::insert, a::update, a::delete));
     }
 
-    private JPanel createList(String name, DefaultComboBoxModel<String> model, Predicate<String> inUse) {
-        JList<String> list = new JList<>(model);
+    public void setData(List<Category> newCategories, List<Author> newAuthors) {
+        categories.clear();
+        newCategories.forEach(categories::addElement);
+        authors.clear();
+        newAuthors.forEach(authors::addElement);
+    }
+
+    private <T> JPanel createList(String name, DefaultListModel<T> model, ToIntFunction<T> id,
+                                  Insert insert, Rename rename, Delete delete) {
+        JList<T> list = new JList<>(model);
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setFixedCellHeight(28);
 
-        JButton add = new JButton("Thêm");
-        JButton delete = new JButton("Xóa");
-        add.addActionListener(e -> {
+        JButton btnAdd = new JButton("Thêm"), btnEdit = new JButton("Sửa"), btnDelete = new JButton("Xóa");
+        btnAdd.addActionListener(e -> {
             String value = JOptionPane.showInputDialog(this, "Tên " + name.toLowerCase() + " mới:");
-            if (value == null || value.isBlank()) return;
-            for (int i = 0; i < model.getSize(); i++) {
-                if (model.getElementAt(i).equalsIgnoreCase(value.trim())) {
-                    JOptionPane.showMessageDialog(this, name + " này đã có.");
-                    return;
-                }
-            }
-            model.addElement(value.trim());
+            if (value != null && !value.isBlank()) run(() -> insert.run(value.trim()));
         });
-        delete.addActionListener(e -> {
-            String value = list.getSelectedValue();
-            if (value == null) {
-                JOptionPane.showMessageDialog(this, "Hãy chọn một dòng để xóa.");
-            } else if (inUse.test(value)) {
-                JOptionPane.showMessageDialog(this, "Không xóa được: đang có sách dùng \"" + value + "\".");
-            } else {
-                model.removeElement(value);
+        btnEdit.addActionListener(e -> {
+            T item = list.getSelectedValue();
+            if (item == null) { warn("Hãy chọn một dòng để sửa."); return; }
+            String value = JOptionPane.showInputDialog(this, "Tên mới:", item.toString());
+            if (value != null && !value.isBlank()) run(() -> rename.run(id.applyAsInt(item), value.trim()));
+        });
+        btnDelete.addActionListener(e -> {
+            T item = list.getSelectedValue();
+            if (item == null) { warn("Hãy chọn một dòng để xóa."); return; }
+            if (JOptionPane.showConfirmDialog(this, "Xóa \"" + item + "\"?", "Xác nhận",
+                    JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+                run(() -> delete.run(id.applyAsInt(item)));
             }
         });
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        buttons.add(add);
-        buttons.add(delete);
+        buttons.add(btnAdd);
+        buttons.add(btnEdit);
+        buttons.add(btnDelete);
         JPanel panel = new JPanel(new BorderLayout(0, 8));
         panel.setBorder(BorderFactory.createTitledBorder(name));
         panel.add(new JScrollPane(list));
         panel.add(buttons, BorderLayout.SOUTH);
         return panel;
+    }
+
+    private void run(DbAction action) {
+        try {
+            action.run();
+            onChange.run();
+        } catch (SQLException ex) {
+            int code = ex.getErrorCode();
+            warn(code == 547 ? "Không xóa được: đang có sách dùng mục này."
+                    : code == 2627 || code == 2601 ? "Tên này đã có." : "Lỗi database: " + ex.getMessage());
+        } catch (Exception ex) {
+            warn("Lỗi: " + ex.getMessage());
+        }
+    }
+
+    private void warn(String message) {
+        JOptionPane.showMessageDialog(this, message);
     }
 }

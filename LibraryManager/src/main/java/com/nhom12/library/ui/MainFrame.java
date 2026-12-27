@@ -43,6 +43,7 @@ public class MainFrame extends javax.swing.JFrame {
     private final Map<String, JPanel> registeredPanels = new LinkedHashMap<>();
 
     private BorrowPanel borrowPanel;
+    private BookPanel bookPanel;
 
     public MainFrame() {
         initComponents();
@@ -80,7 +81,8 @@ public class MainFrame extends javax.swing.JFrame {
     }
 
     private void initPanels() {
-        registerPanel(CARD_BOOKS, new BookPanel());
+        bookPanel = new BookPanel();
+        registerPanel(CARD_BOOKS, bookPanel);
         registerPanel(CARD_READERS, createPlaceholder("Phân hệ Độc giả & Thẻ thư viện (chờ Duy tích hợp J12-04/J12-08)"));
 
         borrowPanel = new BorrowPanel();
@@ -120,6 +122,9 @@ public class MainFrame extends javax.swing.JFrame {
             entry.getValue().setBackground(active ? SIDEBAR_BTN_ACTIVE : SIDEBAR_BTN_BG);
         }
 
+        if (CARD_BOOKS.equals(cardKey) && bookPanel != null) {
+            bookPanel.reload();
+        }
         if (CARD_BORROW.equals(cardKey) && borrowPanel != null) {
             borrowPanel.reloadAllData();
         }

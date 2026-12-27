@@ -1,14 +1,22 @@
 package com.nhom12.library.ui;
 
+import com.nhom12.library.dao.AuthorDAO;
+import com.nhom12.library.dao.BookDAO;
+import com.nhom12.library.dao.CategoryDAO;
+import com.nhom12.library.model.Author;
+import com.nhom12.library.model.Book;
+import com.nhom12.library.model.Category;
 import java.awt.*;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
-import javax.swing.table.TableRowSorter;
 
-/** Phân hệ Sách & Danh mục (Quest J12-03). Dữ liệu giả lập, chưa nối DB (J12-07). */
+/** Phân hệ Sách & Danh mục (Quest J12-03). Đã nối LibraryDB (J12-07). */
 public class BookPanel extends JPanel {
 
     private static final int CODE = 0, TITLE = 1, CATEGORY = 2, AUTHOR = 3, PUBLISHER = 4,
@@ -25,50 +33,60 @@ public class BookPanel extends JPanel {
         }
     };
     private final JTable table = new JTable(model);
-    private final TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
-
-    private final DefaultComboBoxModel<String> categories = new DefaultComboBoxModel<>(
-            new String[]{"Văn học", "Khoa học", "Lịch sử", "Công nghệ", "Thiếu nhi"});
-    private final DefaultComboBoxModel<String> authors = new DefaultComboBoxModel<>(
-            new String[]{"Nguyễn Nhật Ánh", "Nam Cao", "Tô Hoài", "Nguyễn Du", "Đặng Thai Mai"});
+    private final BookDAO bookDAO = new BookDAO();
+    private final CategoryDAO categoryDAO = new CategoryDAO();
+    private final AuthorDAO authorDAO = new AuthorDAO();
+    /** Cùng thứ tự với các dòng trong model. */
+    private List<Book> books = new ArrayList<>();
+    private final CategoryAuthorPanel catalogPanel = new CategoryAuthorPanel(this::reload);
 
     private final JTextField txtSearch = new JTextField(24);
     private final JComboBox<String> cboStatus = new JComboBox<>(new String[]{"Tất cả", IN_STOCK, OUT_OF_STOCK});
     private final JTextField txtCode = new JTextField(), txtTitle = new JTextField(),
             txtPublisher = new JTextField(), txtYear = new JTextField(), txtTotal = new JTextField(),
             txtAvailable = new JTextField(), txtLocation = new JTextField();
-    // Mỗi combo có model riêng để chọn ở form không làm đổi danh sách quản lý
-    private final JComboBox<String> cboCategory = new JComboBox<>();
-    private final JComboBox<String> cboAuthor = new JComboBox<>();
+    private final JComboBox<Category> cboCategory = new JComboBox<>();
+    private final JComboBox<Author> cboAuthor = new JComboBox<>();
 
     public BookPanel() {
         super(new BorderLayout());
-        bind(cboCategory, categories);
-        bind(cboAuthor, authors);
-
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Danh sách sách", createBookTab());
-        tabs.addTab("Thể loại & Tác giả", new CategoryAuthorPanel(categories, authors,
-                v -> isUsed(CATEGORY, v), v -> isUsed(AUTHOR, v)));
+        tabs.addTab("Thể loại & Tác giả", catalogPanel);
         add(tabs);
-
-        loadSampleData();
-        clearForm();
+        reload();
     }
 
-    private static void bind(JComboBox<String> combo, DefaultComboBoxModel<String> source) {
-        Runnable sync = () -> {
-            Object selected = combo.getSelectedItem();
-            combo.removeAllItems();
-            for (int i = 0; i < source.getSize(); i++) combo.addItem(source.getElementAt(i));
-            combo.setSelectedItem(selected);
-        };
-        source.addListDataListener(new javax.swing.event.ListDataListener() {
-            public void intervalAdded(javax.swing.event.ListDataEvent e) { sync.run(); }
-            public void intervalRemoved(javax.swing.event.ListDataEvent e) { sync.run(); }
-            public void contentsChanged(javax.swing.event.ListDataEvent e) { }
-        });
-        sync.run();
+    /** Tải lại thể loại, tác giả và sách từ database. */
+    public void reload() {
+        try {
+            List<Category> categories = categoryDAO.getAll();
+            List<Author> authors = authorDAO.getAll();
+            cboCategory.removeAllItems();
+            categories.forEach(cboCategory::addItem);
+            cboAuthor.removeAllItems();
+            authors.forEach(cboAuthor::addItem);
+            catalogPanel.setData(categories, authors);
+            loadBooks();
+            clearForm();
+        } catch (Exception ex) {
+            warn("Không tải được dữ liệu từ LibraryDB:\n" + ex.getMessage());
+        }
+    }
+
+    private void loadBooks() {
+        try {
+            books = bookDAO.search(txtSearch.getText().trim(), (String) cboStatus.getSelectedItem());
+            model.setRowCount(0);
+            for (Book b : books) {
+                model.addRow(new Object[]{b.getBookCode(), b.getTitle(), b.getCategoryName(), b.getAuthorName(),
+                    b.getPublisher(), b.getPublishYear(), b.getTotalQty(), b.getAvailableQty(),
+                    b.getLocation(), b.getStatus()});
+            }
+        } catch (Exception ex) {
+            // không bật hộp thoại mỗi lần gõ phím
+            System.err.println("Không tải được sách: " + ex.getMessage());
+        }
     }
 
     private JPanel createBookTab() {
@@ -78,13 +96,13 @@ public class BookPanel extends JPanel {
         filter.add(new JLabel("Trạng thái:"));
         filter.add(cboStatus);
         txtSearch.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { applyFilter(); }
-            public void removeUpdate(DocumentEvent e) { applyFilter(); }
-            public void changedUpdate(DocumentEvent e) { applyFilter(); }
+            public void insertUpdate(DocumentEvent e) { loadBooks(); }
+            public void removeUpdate(DocumentEvent e) { loadBooks(); }
+            public void changedUpdate(DocumentEvent e) { loadBooks(); }
         });
-        cboStatus.addActionListener(e -> applyFilter());
+        cboStatus.addActionListener(e -> loadBooks());
 
-        table.setRowSorter(sorter);
+        table.setAutoCreateRowSorter(true);
         table.setRowHeight(28);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
@@ -125,23 +143,31 @@ public class BookPanel extends JPanel {
                 delete = new JButton("Xóa"), reset = new JButton("Làm mới");
         add.setBackground(PRIMARY);
         add.setForeground(Color.WHITE);
-        add.addActionListener(e -> save(-1));
+        add.addActionListener(e -> save(null));
         edit.addActionListener(e -> {
-            int row = selectedRow();
-            if (row >= 0) save(row);
+            Book book = selectedBook();
+            if (book != null) save(book);
         });
         delete.addActionListener(e -> {
-            int row = selectedRow();
-            if (row >= 0 && JOptionPane.showConfirmDialog(this, "Xóa sách \"" + model.getValueAt(row, TITLE) + "\"?",
+            Book book = selectedBook();
+            if (book != null && JOptionPane.showConfirmDialog(this, "Xóa sách \"" + book.getTitle() + "\"?",
                     "Xác nhận xóa", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
-                model.removeRow(row);
-                clearForm();
+                try {
+                    bookDAO.delete(book.getBookId());
+                    loadBooks();
+                    clearForm();
+                } catch (SQLException ex) {
+                    warn(ex.getErrorCode() == 547 ? "Không xóa được: sách đã có trong phiếu mượn."
+                            : "Lỗi database: " + ex.getMessage());
+                } catch (Exception ex) {
+                    warn("Lỗi: " + ex.getMessage());
+                }
             }
         });
         reset.addActionListener(e -> {
             txtSearch.setText("");
             cboStatus.setSelectedIndex(0);
-            clearForm();
+            reload();
         });
         JPanel buttons = new JPanel(new GridLayout(2, 2, 8, 8));
         buttons.add(add);
@@ -159,42 +185,22 @@ public class BookPanel extends JPanel {
         return form;
     }
 
-    private void applyFilter() {
-        String keyword = txtSearch.getText().trim().toLowerCase();
-        String status = (String) cboStatus.getSelectedItem();
-        sorter.setRowFilter(new RowFilter<DefaultTableModel, Integer>() {
-            @Override public boolean include(Entry<? extends DefaultTableModel, ? extends Integer> e) {
-                boolean text = e.getStringValue(CODE).toLowerCase().contains(keyword)
-                        || e.getStringValue(TITLE).toLowerCase().contains(keyword);
-                return text && ("Tất cả".equals(status) || e.getStringValue(STATUS).equals(status));
-            }
-        });
-    }
-
-    private int selectedRow() {
+    private Book selectedBook() {
         int view = table.getSelectedRow();
         if (view < 0) {
-            JOptionPane.showMessageDialog(this, "Hãy chọn một cuốn sách trong bảng.");
-            return -1;
+            warn("Hãy chọn một cuốn sách trong bảng.");
+            return null;
         }
-        return table.convertRowIndexToModel(view);
+        return books.get(table.convertRowIndexToModel(view));
     }
 
-    /** row = -1: thêm mới, ngược lại: sửa dòng đó. */
-    private void save(int row) {
+    /** old = null: thêm mới, ngược lại: sửa cuốn đó. */
+    private void save(Book old) {
         String code = txtCode.getText().trim(), title = txtTitle.getText().trim();
-        if (code.isEmpty() || title.isEmpty()) {
-            warn("Vui lòng nhập mã sách và tên sách.");
-            return;
-        }
-        for (int i = 0; i < model.getRowCount(); i++) {
-            if (i != row && code.equalsIgnoreCase((String) model.getValueAt(i, CODE))) {
-                warn("Mã sách " + code + " đã tồn tại.");
-                return;
-            }
-        }
-        if (cboCategory.getSelectedItem() == null || cboAuthor.getSelectedItem() == null) {
-            warn("Vui lòng chọn thể loại và tác giả.");
+        Category category = (Category) cboCategory.getSelectedItem();
+        Author author = (Author) cboAuthor.getSelectedItem();
+        if (code.isEmpty() || title.isEmpty() || category == null || author == null) {
+            warn("Vui lòng nhập mã sách, tên sách, thể loại và tác giả.");
             return;
         }
         int year, total, available;
@@ -206,19 +212,30 @@ public class BookPanel extends JPanel {
             warn("Năm xuất bản, tổng số và còn lại phải là số nguyên.");
             return;
         }
-        if (year < 1 || year > java.time.Year.now().getValue() || available < 0 || available > total) {
-            warn("Năm xuất bản không được ở tương lai, và 0 ≤ còn lại ≤ tổng số.");
+        if (year < 1900 || year > java.time.Year.now().getValue()) {
+            warn("Năm xuất bản phải từ 1900 đến năm hiện tại.");
             return;
         }
-        Object[] values = {code, title, cboCategory.getSelectedItem(), cboAuthor.getSelectedItem(),
-            txtPublisher.getText().trim(), year, total, available, txtLocation.getText().trim(),
-            available > 0 ? IN_STOCK : OUT_OF_STOCK};
-        if (row < 0) {
-            model.addRow(values);
-        } else {
-            for (int i = 0; i < values.length; i++) model.setValueAt(values[i], row, i);
+        if (total < 0 || available < 0 || available > total) {
+            warn("Số lượng phải thỏa: 0 ≤ còn lại ≤ tổng số.");
+            return;
         }
-        clearForm();
+        String status = old != null && "Ngừng lưu hành".equals(old.getStatus()) ? old.getStatus()
+                : available > 0 ? IN_STOCK : OUT_OF_STOCK;
+        Book book = new Book(old == null ? 0 : old.getBookId(), code, title, category.getCategoryId(),
+                author.getAuthorId(), txtPublisher.getText().trim(), year, total, available,
+                txtLocation.getText().trim(), status);
+        try {
+            if (old == null) bookDAO.insert(book);
+            else bookDAO.update(book);
+            loadBooks();
+            clearForm();
+        } catch (SQLException ex) {
+            warn(ex.getErrorCode() == 2627 || ex.getErrorCode() == 2601
+                    ? "Mã sách " + code + " đã tồn tại." : "Lỗi database: " + ex.getMessage());
+        } catch (Exception ex) {
+            warn("Lỗi: " + ex.getMessage());
+        }
     }
 
     private void warn(String message) {
@@ -231,8 +248,13 @@ public class BookPanel extends JPanel {
         JTextField[] texts = {txtCode, txtTitle, txtPublisher, txtYear, txtTotal, txtAvailable, txtLocation};
         int[] columns = {CODE, TITLE, PUBLISHER, YEAR, TOTAL, AVAILABLE, LOCATION};
         for (int i = 0; i < texts.length; i++) texts[i].setText(Objects.toString(model.getValueAt(row, columns[i]), ""));
-        cboCategory.setSelectedItem(model.getValueAt(row, CATEGORY));
-        cboAuthor.setSelectedItem(model.getValueAt(row, AUTHOR));
+        Book book = books.get(row);
+        for (int i = 0; i < cboCategory.getItemCount(); i++) {
+            if (cboCategory.getItemAt(i).getCategoryId() == book.getCategoryId()) cboCategory.setSelectedIndex(i);
+        }
+        for (int i = 0; i < cboAuthor.getItemCount(); i++) {
+            if (cboAuthor.getItemAt(i).getAuthorId() == book.getAuthorId()) cboAuthor.setSelectedIndex(i);
+        }
     }
 
     private void clearForm() {
@@ -242,20 +264,5 @@ public class BookPanel extends JPanel {
         }
         cboCategory.setSelectedIndex(-1);
         cboAuthor.setSelectedIndex(-1);
-    }
-
-    private boolean isUsed(int column, String value) {
-        for (int i = 0; i < model.getRowCount(); i++) {
-            if (value.equals(model.getValueAt(i, column))) return true;
-        }
-        return false;
-    }
-
-    private void loadSampleData() {
-        model.addRow(new Object[]{"S01", "Mắt Biếc", "Văn học", "Nguyễn Nhật Ánh", "Trẻ", 2018, 10, 7, "A1-01", IN_STOCK});
-        model.addRow(new Object[]{"S02", "Chí Phèo", "Văn học", "Nam Cao", "Văn học", 2019, 8, 0, "A1-02", OUT_OF_STOCK});
-        model.addRow(new Object[]{"S03", "Dế Mèn Phiêu Lưu Ký", "Thiếu nhi", "Tô Hoài", "Kim Đồng", 2020, 15, 12, "B2-01", IN_STOCK});
-        model.addRow(new Object[]{"S04", "Truyện Kiều", "Văn học", "Nguyễn Du", "Văn học", 2022, 12, 12, "A2-03", IN_STOCK});
-        model.addRow(new Object[]{"S05", "Lập Trình Java", "Công nghệ", "Đặng Thai Mai", "Giáo dục", 2024, 10, 0, "C1-04", OUT_OF_STOCK});
     }
 }
