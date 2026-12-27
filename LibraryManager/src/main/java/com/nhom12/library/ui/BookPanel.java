@@ -38,6 +38,7 @@ public class BookPanel extends JPanel {
     private final AuthorDAO authorDAO = new AuthorDAO();
     /** Cùng thứ tự với các dòng trong model. */
     private List<Book> books = new ArrayList<>();
+    private boolean searchFailed;
     private final CategoryAuthorPanel catalogPanel = new CategoryAuthorPanel(this::reload);
 
     private final JTextField txtSearch = new JTextField(24);
@@ -70,13 +71,14 @@ public class BookPanel extends JPanel {
             loadBooks();
             clearForm();
         } catch (Exception ex) {
-            warn("Không tải được dữ liệu từ LibraryDB:\n" + ex.getMessage());
+            warn(dbError(ex));
         }
     }
 
     private void loadBooks() {
         try {
             books = bookDAO.search(txtSearch.getText().trim(), (String) cboStatus.getSelectedItem());
+            searchFailed = false;
             model.setRowCount(0);
             for (Book b : books) {
                 model.addRow(new Object[]{b.getBookCode(), b.getTitle(), b.getCategoryName(), b.getAuthorName(),
@@ -84,8 +86,9 @@ public class BookPanel extends JPanel {
                     b.getLocation(), b.getStatus()});
             }
         } catch (Exception ex) {
-            // không bật hộp thoại mỗi lần gõ phím
-            System.err.println("Không tải được sách: " + ex.getMessage());
+            // chỉ báo một lần, không bật hộp thoại mỗi lần gõ phím
+            if (!searchFailed) warn(dbError(ex));
+            searchFailed = true;
         }
     }
 
@@ -158,9 +161,9 @@ public class BookPanel extends JPanel {
                     clearForm();
                 } catch (SQLException ex) {
                     warn(ex.getErrorCode() == 547 ? "Không xóa được: sách đã có trong phiếu mượn."
-                            : "Lỗi database: " + ex.getMessage());
+                            : dbError(ex));
                 } catch (Exception ex) {
-                    warn("Lỗi: " + ex.getMessage());
+                    warn(dbError(ex));
                 }
             }
         });
@@ -203,6 +206,11 @@ public class BookPanel extends JPanel {
             warn("Vui lòng nhập mã sách, tên sách, thể loại và tác giả.");
             return;
         }
+        if (code.length() > 20 || title.length() > 200 || txtPublisher.getText().trim().length() > 120
+                || txtLocation.getText().trim().length() > 50) {
+            warn("Quá dài: mã sách tối đa 20 ký tự, tên sách 200, nhà xuất bản 120, vị trí kệ 50.");
+            return;
+        }
         int year, total, available;
         try {
             year = Integer.parseInt(txtYear.getText().trim());
@@ -232,10 +240,16 @@ public class BookPanel extends JPanel {
             clearForm();
         } catch (SQLException ex) {
             warn(ex.getErrorCode() == 2627 || ex.getErrorCode() == 2601
-                    ? "Mã sách " + code + " đã tồn tại." : "Lỗi database: " + ex.getMessage());
+                    ? "Mã sách " + code + " đã tồn tại." : dbError(ex));
         } catch (Exception ex) {
-            warn("Lỗi: " + ex.getMessage());
+            warn(dbError(ex));
         }
+    }
+
+    /** Ghi chi tiết ra Output, trả về câu thông báo dễ hiểu cho thủ thư. */
+    static String dbError(Exception ex) {
+        ex.printStackTrace();
+        return "Không thao tác được với database.\nHãy kiểm tra SQL Server đang chạy và cấu hình trong DBConnection.";
     }
 
     private void warn(String message) {

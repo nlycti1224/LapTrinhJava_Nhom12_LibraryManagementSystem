@@ -28,8 +28,8 @@ public class CategoryAuthorPanel extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         CategoryDAO c = new CategoryDAO();
         AuthorDAO a = new AuthorDAO();
-        add(createList("Thể loại", categories, Category::getCategoryId, c::insert, c::update, c::delete));
-        add(createList("Tác giả", authors, Author::getAuthorId, a::insert, a::update, a::delete));
+        add(createList("Thể loại", categories, Category::getCategoryId, 100, c::insert, c::update, c::delete));
+        add(createList("Tác giả", authors, Author::getAuthorId, 120, a::insert, a::update, a::delete));
     }
 
     public void setData(List<Category> newCategories, List<Author> newAuthors) {
@@ -39,7 +39,7 @@ public class CategoryAuthorPanel extends JPanel {
         newAuthors.forEach(authors::addElement);
     }
 
-    private <T> JPanel createList(String name, DefaultListModel<T> model, ToIntFunction<T> id,
+    private <T> JPanel createList(String name, DefaultListModel<T> model, ToIntFunction<T> id, int maxLength,
                                   Insert insert, Rename rename, Delete delete) {
         JList<T> list = new JList<>(model);
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -48,13 +48,17 @@ public class CategoryAuthorPanel extends JPanel {
         JButton btnAdd = new JButton("Thêm"), btnEdit = new JButton("Sửa"), btnDelete = new JButton("Xóa");
         btnAdd.addActionListener(e -> {
             String value = JOptionPane.showInputDialog(this, "Tên " + name.toLowerCase() + " mới:");
-            if (value != null && !value.isBlank()) run(() -> insert.run(value.trim()));
+            if (value != null && !value.isBlank()) {
+                if (valid(model, null, value.trim(), maxLength)) run(() -> insert.run(value.trim()));
+            }
         });
         btnEdit.addActionListener(e -> {
             T item = list.getSelectedValue();
             if (item == null) { warn("Hãy chọn một dòng để sửa."); return; }
             String value = JOptionPane.showInputDialog(this, "Tên mới:", item.toString());
-            if (value != null && !value.isBlank()) run(() -> rename.run(id.applyAsInt(item), value.trim()));
+            if (value != null && !value.isBlank()) {
+                if (valid(model, item, value.trim(), maxLength)) run(() -> rename.run(id.applyAsInt(item), value.trim()));
+            }
         });
         btnDelete.addActionListener(e -> {
             T item = list.getSelectedValue();
@@ -76,6 +80,20 @@ public class CategoryAuthorPanel extends JPanel {
         return panel;
     }
 
+    private <T> boolean valid(DefaultListModel<T> model, T current, String value, int maxLength) {
+        if (value.length() > maxLength) {
+            warn("Tên tối đa " + maxLength + " ký tự.");
+            return false;
+        }
+        for (int i = 0; i < model.size(); i++) {
+            if (model.get(i) != current && model.get(i).toString().equalsIgnoreCase(value)) {
+                warn("Tên này đã có.");
+                return false;
+            }
+        }
+        return true;
+    }
+
     private void run(DbAction action) {
         try {
             action.run();
@@ -83,9 +101,9 @@ public class CategoryAuthorPanel extends JPanel {
         } catch (SQLException ex) {
             int code = ex.getErrorCode();
             warn(code == 547 ? "Không xóa được: đang có sách dùng mục này."
-                    : code == 2627 || code == 2601 ? "Tên này đã có." : "Lỗi database: " + ex.getMessage());
+                    : code == 2627 || code == 2601 ? "Tên này đã có." : BookPanel.dbError(ex));
         } catch (Exception ex) {
-            warn("Lỗi: " + ex.getMessage());
+            warn(BookPanel.dbError(ex));
         }
     }
 
