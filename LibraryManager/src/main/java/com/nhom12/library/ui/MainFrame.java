@@ -80,7 +80,7 @@ public class MainFrame extends javax.swing.JFrame {
     }
 
     private void initPanels() {
-        registerPanel(CARD_BOOKS, createPlaceholder("Phân hệ Sách & Danh mục (chờ Khánh tích hợp J12-03/J12-07)"));
+        registerPanel(CARD_BOOKS, new BookPanel());
         registerPanel(CARD_READERS, createPlaceholder("Phân hệ Độc giả & Thẻ thư viện (chờ Duy tích hợp J12-04/J12-08)"));
 
         borrowPanel = new BorrowPanel();
