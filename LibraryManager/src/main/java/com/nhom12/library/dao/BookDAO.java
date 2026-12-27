@@ -14,11 +14,11 @@ public class BookDAO {
                 + "b.TotalQty, b.AvailableQty, b.Location, b.Status, c.CategoryName, a.AuthorName "
                 + "FROM dbo.Books b JOIN dbo.Categories c ON b.CategoryID = c.CategoryID "
                 + "JOIN dbo.Authors a ON b.AuthorID = a.AuthorID "
-                + "WHERE (b.BookCode LIKE ? OR b.Title LIKE ?) AND (? = N'Tất cả' OR b.Status = ?) "
+                + "WHERE (b.BookCode LIKE ? ESCAPE '!' OR b.Title LIKE ? ESCAPE '!') AND (? = N'Tất cả' OR b.Status = ?) "
                 + "ORDER BY b.BookCode";
         List<Book> list = new ArrayList<>();
         try (Connection c = DBConnection.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            String like = "%" + keyword + "%";
+            String like = "%" + keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_").replace("[", "![") + "%";
             ps.setNString(1, like);
             ps.setNString(2, like);
             ps.setNString(3, status);
