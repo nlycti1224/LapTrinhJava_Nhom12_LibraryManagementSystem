@@ -360,12 +360,14 @@ public class BorrowDAO {
             }
 
             String sqlRestoreBook = "UPDATE dbo.Books "
-                                  + "SET AvailableQty = AvailableQty + ?, Status = N'Còn sách' "
+                                  + "SET AvailableQty = CASE WHEN AvailableQty + ? > TotalQty THEN TotalQty ELSE AvailableQty + ? END, "
+                                  + "Status = N'Còn sách' "
                                   + "WHERE BookID = ?";
             for (int[] item : toRestore) {
                 try (PreparedStatement ps = conn.prepareStatement(sqlRestoreBook)) {
                     ps.setInt(1, item[1]);
-                    ps.setInt(2, item[0]);
+                    ps.setInt(2, item[1]);
+                    ps.setInt(3, item[0]);
                     ps.executeUpdate();
                 }
             }
@@ -375,15 +377,42 @@ public class BorrowDAO {
             if (overdueDays > 0) {
                 fineAmount = FINE_PER_DAY.multiply(BigDecimal.valueOf(overdueDays));
                 String reason = "Trả sách quá hạn " + overdueDays + " ngày (5.000đ/ngày)";
-                String sqlInsertFine = "INSERT INTO dbo.Fines (BorrowID, ReaderID, OverdueDays, FineAmount, Reason, PaidStatus, PaidAt) "
-                                     + "VALUES (?, ?, ?, ?, ?, N'Chưa đóng', NULL)";
-                try (PreparedStatement ps = conn.prepareStatement(sqlInsertFine)) {
+
+                Integer existingFineId = null;
+                String existingPaidStatus = null;
+                String sqlCheckFine = "SELECT TOP 1 FineID, PaidStatus FROM dbo.Fines WHERE BorrowID = ? ORDER BY FineID DESC";
+                try (PreparedStatement ps = conn.prepareStatement(sqlCheckFine)) {
                     ps.setInt(1, borrowId);
-                    ps.setInt(2, readerId);
-                    ps.setInt(3, (int) overdueDays);
-                    ps.setBigDecimal(4, fineAmount);
-                    ps.setString(5, reason);
-                    ps.executeUpdate();
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            existingFineId = rs.getInt("FineID");
+                            existingPaidStatus = rs.getString("PaidStatus");
+                        }
+                    }
+                }
+
+                if (existingFineId == null) {
+                    String sqlInsertFine = "INSERT INTO dbo.Fines (BorrowID, ReaderID, OverdueDays, FineAmount, Reason, PaidStatus, PaidAt) "
+                                         + "VALUES (?, ?, ?, ?, ?, N'Chưa đóng', NULL)";
+                    try (PreparedStatement ps = conn.prepareStatement(sqlInsertFine)) {
+                        ps.setInt(1, borrowId);
+                        ps.setInt(2, readerId);
+                        ps.setInt(3, (int) overdueDays);
+                        ps.setBigDecimal(4, fineAmount);
+                        ps.setString(5, reason);
+                        ps.executeUpdate();
+                    }
+                } else if (!"Đã đóng".equalsIgnoreCase(existingPaidStatus)) {
+                    String sqlUpdateFine = "UPDATE dbo.Fines "
+                                         + "SET OverdueDays = ?, FineAmount = ?, Reason = ? "
+                                         + "WHERE FineID = ?";
+                    try (PreparedStatement ps = conn.prepareStatement(sqlUpdateFine)) {
+                        ps.setInt(1, (int) overdueDays);
+                        ps.setBigDecimal(2, fineAmount);
+                        ps.setString(3, reason);
+                        ps.setInt(4, existingFineId);
+                        ps.executeUpdate();
+                    }
                 }
             }
 
