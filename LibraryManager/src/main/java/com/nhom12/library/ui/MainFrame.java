@@ -18,6 +18,7 @@ import java.awt.Cursor;
 import java.awt.Font;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.nhom12.library.model.User;
 
 /**
  * Cửa sổ chính (MainFrame) dạng NetBeans JFrameForm kéo thả (tab Design) — Quest J12-02.
@@ -133,6 +134,12 @@ public class MainFrame extends javax.swing.JFrame {
     public void setCurrentUser(String fullName, String role) {
         lblUserInfo.setText("Xin chào: " + fullName + " (" + role + ")");
     }
+    
+    public void applySession(User user) {
+    if (user != null) {
+        setCurrentUser(user.getFullName(), user.getRole());
+    }
+}
 
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
@@ -280,7 +287,6 @@ public class MainFrame extends javax.swing.JFrame {
         lblHeaderTitle.setText("Mượn/Trả & Phí phạt");
         pnlHeader.add(lblHeaderTitle, java.awt.BorderLayout.LINE_START);
 
-        lblUserInfo.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         lblUserInfo.setForeground(new java.awt.Color(71, 85, 105));
         lblUserInfo.setText("Người dùng: Thủ thư (LibraryDB)");
         pnlHeader.add(lblUserInfo, java.awt.BorderLayout.LINE_END);
