@@ -33,6 +33,7 @@ public class MainFrame extends javax.swing.JFrame {
     public static final String CARD_BOOKS = "BOOKS";
     public static final String CARD_READERS = "READERS";
     public static final String CARD_BORROW = "BORROW";
+    public static final String CARD_STAFF = "STAFF";
     public static final String CARD_REPORTS = "REPORTS";
 
     private static final Color SIDEBAR_BTN_BG = new Color(0x27, 0x34, 0x49);
@@ -46,6 +47,8 @@ public class MainFrame extends javax.swing.JFrame {
     private BorrowPanel borrowPanel;
     private BookPanel bookPanel;
     private ReaderPanel readerPanel;
+    private StaffPanel staffPanel;
+    private JButton btnStaff;
 
     public MainFrame() {
         initComponents();
@@ -62,8 +65,20 @@ public class MainFrame extends javax.swing.JFrame {
                 new EmptyBorder(0, 24, 0, 24)
         ));
 
+        btnStaff = new JButton("Nhân viên & Tài khoản");
+        btnStaff.setBackground(SIDEBAR_BTN_BG);
+        btnStaff.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        btnStaff.setForeground(new Color(248, 250, 252));
+        btnStaff.setBorderPainted(false);
+        btnStaff.setFocusPainted(false);
+        btnStaff.setHorizontalAlignment(SwingConstants.LEFT);
+        btnStaff.setPreferredSize(new java.awt.Dimension(212, 44));
+        btnStaff.addActionListener(e -> showCard(CARD_STAFF));
+        pnlNavGrid.setLayout(new java.awt.GridLayout(5, 1, 0, 8));
+        pnlNavGrid.add(btnStaff);
+
         Cursor hand = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR);
-        JButton[] allBtns = {btnBooks, btnReaders, btnBorrow, btnReports, btnLogout};
+        JButton[] allBtns = {btnBooks, btnReaders, btnBorrow, btnStaff, btnReports, btnLogout};
         for (JButton b : allBtns) {
             b.setCursor(hand);
             b.setBorder(new EmptyBorder(10, 14, 10, 14));
@@ -72,6 +87,7 @@ public class MainFrame extends javax.swing.JFrame {
         navButtons.put(CARD_BOOKS, btnBooks);
         navButtons.put(CARD_READERS, btnReaders);
         navButtons.put(CARD_BORROW, btnBorrow);
+        navButtons.put(CARD_STAFF, btnStaff);
         navButtons.put(CARD_REPORTS, btnReports);
     }
 
@@ -79,6 +95,7 @@ public class MainFrame extends javax.swing.JFrame {
         cardTitles.put(CARD_BOOKS, "Quản lý Thể loại, Tác giả & Danh mục Sách");
         cardTitles.put(CARD_READERS, "Quản lý Độc giả & Thẻ thư viện");
         cardTitles.put(CARD_BORROW, "Lập Phiếu Mượn/Trả sách & Phí phạt quá hạn");
+        cardTitles.put(CARD_STAFF, "Quản lý Nhân viên & Tài khoản hệ thống");
         cardTitles.put(CARD_REPORTS, "Thống kê & Báo cáo Thư viện");
     }
 
@@ -91,6 +108,9 @@ public class MainFrame extends javax.swing.JFrame {
 
         borrowPanel = new BorrowPanel();
         registerPanel(CARD_BORROW, borrowPanel);
+
+        staffPanel = new StaffPanel();
+        registerPanel(CARD_STAFF, staffPanel);
 
         registerPanel(CARD_REPORTS, createPlaceholder("Phân hệ Đăng nhập & Báo cáo Thống kê (chờ Văn Anh tích hợp J12-06/J12-10)"));
     }
@@ -134,6 +154,9 @@ public class MainFrame extends javax.swing.JFrame {
         }
         if (CARD_BORROW.equals(cardKey) && borrowPanel != null) {
             borrowPanel.reloadAllData();
+        }
+        if (CARD_STAFF.equals(cardKey) && staffPanel != null) {
+            staffPanel.reload();
         }
     }
 
