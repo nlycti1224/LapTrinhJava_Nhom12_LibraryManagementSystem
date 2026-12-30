@@ -45,6 +45,7 @@ public class MainFrame extends javax.swing.JFrame {
 
     private BorrowPanel borrowPanel;
     private BookPanel bookPanel;
+    private ReaderPanel readerPanel;
 
     public MainFrame() {
         initComponents();
@@ -84,7 +85,9 @@ public class MainFrame extends javax.swing.JFrame {
     private void initPanels() {
         bookPanel = new BookPanel();
         registerPanel(CARD_BOOKS, bookPanel);
-        registerPanel(CARD_READERS, createPlaceholder("Phân hệ Độc giả & Thẻ thư viện (chờ Duy tích hợp J12-04/J12-08)"));
+
+        readerPanel = new ReaderPanel();
+        registerPanel(CARD_READERS, readerPanel);
 
         borrowPanel = new BorrowPanel();
         registerPanel(CARD_BORROW, borrowPanel);
@@ -125,6 +128,9 @@ public class MainFrame extends javax.swing.JFrame {
 
         if (CARD_BOOKS.equals(cardKey) && bookPanel != null) {
             bookPanel.reload();
+        }
+        if (CARD_READERS.equals(cardKey) && readerPanel != null) {
+            readerPanel.reload();
         }
         if (CARD_BORROW.equals(cardKey) && borrowPanel != null) {
             borrowPanel.reloadAllData();
@@ -180,7 +186,6 @@ public class MainFrame extends javax.swing.JFrame {
         lblBrand.setText("LIBRARY MANAGER");
         pnlBrand.add(lblBrand);
 
-        lblSubBrand.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
         lblSubBrand.setForeground(new java.awt.Color(148, 163, 184));
         lblSubBrand.setText("Nhóm 12 · Java Swing + SQL");
         pnlBrand.add(lblSubBrand);
@@ -287,6 +292,7 @@ public class MainFrame extends javax.swing.JFrame {
         lblHeaderTitle.setText("Mượn/Trả & Phí phạt");
         pnlHeader.add(lblHeaderTitle, java.awt.BorderLayout.LINE_START);
 
+        lblUserInfo.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         lblUserInfo.setForeground(new java.awt.Color(71, 85, 105));
         lblUserInfo.setText("Người dùng: Thủ thư (LibraryDB)");
         pnlHeader.add(lblUserInfo, java.awt.BorderLayout.LINE_END);

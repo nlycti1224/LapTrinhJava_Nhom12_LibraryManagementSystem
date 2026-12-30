@@ -33,7 +33,13 @@ public class CategoryDAO {
     private void execute(String sql, Object... params) throws Exception {
         try (Connection c = DBConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            for (int i = 0; i < params.length; i++) ps.setObject(i + 1, params[i]);
+            for (int i = 0; i < params.length; i++) {
+                if (params[i] instanceof String s) {
+                    ps.setNString(i + 1, s);
+                } else {
+                    ps.setObject(i + 1, params[i]);
+                }
+            }
             ps.executeUpdate();
         }
     }

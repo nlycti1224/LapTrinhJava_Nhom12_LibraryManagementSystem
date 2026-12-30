@@ -238,6 +238,8 @@ public class BookPanel extends JPanel {
             else bookDAO.update(book);
             loadBooks();
             clearForm();
+        } catch (IllegalArgumentException ex) {
+            warn(ex.getMessage());
         } catch (SQLException ex) {
             warn(ex.getErrorCode() == 2627 || ex.getErrorCode() == 2601
                     ? "Mã sách " + code + " đã tồn tại." : dbError(ex));
