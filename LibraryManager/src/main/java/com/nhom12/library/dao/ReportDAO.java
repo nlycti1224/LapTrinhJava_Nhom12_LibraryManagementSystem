@@ -24,6 +24,11 @@ public class ReportDAO {
         public BigDecimal collectedFine; // tiền phạt đã thu trong khoảng ngày
     }
 
+    public Summary getSummary() throws Exception {
+        LocalDate today = LocalDate.now();
+        return getSummary(today.withDayOfYear(1), today);
+    }
+
     public Summary getSummary(LocalDate from, LocalDate to) throws Exception {
         String sql = "SELECT "
                 + "(SELECT COUNT(*) FROM dbo.Books) AS TotalTitles, "
@@ -75,6 +80,10 @@ public class ReportDAO {
             }
         }
         return rows;
+    }
+
+    public List<Object[]> getOverdueList() throws Exception {
+        return getOverdueList(LocalDate.of(2000, 1, 1), LocalDate.now());
     }
 
     /** Phiếu chưa trả đã quá hạn, có hạn trả nằm trong khoảng [from, to]. */

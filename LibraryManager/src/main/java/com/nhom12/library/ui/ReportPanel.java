@@ -45,7 +45,7 @@ public class ReportPanel extends JPanel {
         filter.add(txtTo);
         JButton btnFilter = new JButton("Lọc");
         filter.add(btnFilter);
-        filter.add(new JLabel("(yyyy-MM-dd, áp dụng cho bảng Top sách)"));
+        filter.add(new JLabel("(yyyy-MM-dd, lọc Phạt đã thu, Top sách & Quá hạn)"));
         btnFilter.addActionListener(e -> reload());
         txtFrom.addActionListener(e -> reload());
         txtTo.addActionListener(e -> reload());
@@ -80,14 +80,14 @@ public class ReportPanel extends JPanel {
             return;
         }
         try {
-            ReportDAO.Summary s = reportDAO.getSummary();
+            ReportDAO.Summary s = reportDAO.getSummary(from, to);
             lblTotal.setText(String.valueOf(s.totalTitles));
-            lblBorrowing.setText(String.valueOf(s.borrowing));
+            lblBorrowing.setText(s.borrowing + " (" + s.borrowingBooks + " cuốn)");
             lblOverdue.setText(String.valueOf(s.overdue));
             lblFine.setText(NumberFormat.getInstance(Locale.forLanguageTag("vi-VN"))
                     .format(s.collectedFine) + "đ");
             fill(topModel, reportDAO.getTopBooks(from, to));
-            fill(overdueModel, reportDAO.getOverdueList());
+            fill(overdueModel, reportDAO.getOverdueList(from, to));
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Không thể tải báo cáo:\n" + ex.getMessage(),
                     "Lỗi cơ sở dữ liệu", JOptionPane.ERROR_MESSAGE);

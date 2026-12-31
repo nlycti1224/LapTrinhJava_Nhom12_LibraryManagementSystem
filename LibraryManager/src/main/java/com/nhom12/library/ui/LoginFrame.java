@@ -1,7 +1,7 @@
 package com.nhom12.library.ui;
 
 import com.formdev.flatlaf.FlatLightLaf;
-import com.nhom12.library.dao.UserDAO;
+import com.nhom12.library.dao.AuthDAO;
 import com.nhom12.library.model.User;
 
 import javax.swing.*;
@@ -70,7 +70,7 @@ public class LoginFrame extends JFrame {
             return;
         }
         try {
-            User user = new UserDAO().login(username, password);
+            User user = new AuthDAO().login(username, password);
             if (user == null) {
                 JOptionPane.showMessageDialog(this, "Sai tên đăng nhập hoặc mật khẩu.",
                         "Đăng nhập thất bại", JOptionPane.ERROR_MESSAGE);

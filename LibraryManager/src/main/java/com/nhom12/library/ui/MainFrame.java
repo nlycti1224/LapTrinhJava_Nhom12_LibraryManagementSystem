@@ -18,6 +18,7 @@ import java.awt.Cursor;
 import java.awt.Font;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.nhom12.library.dao.AuthDAO;
 import com.nhom12.library.model.User;
 
 /**
@@ -48,7 +49,10 @@ public class MainFrame extends javax.swing.JFrame {
     private BookPanel bookPanel;
     private ReaderPanel readerPanel;
     private StaffPanel staffPanel;
+    private ReportPanel reportPanel;
+    private User currentUser;
     private JButton btnStaff;
+    private JButton btnChangePwd;
 
     public MainFrame() {
         initComponents();
@@ -89,6 +93,16 @@ public class MainFrame extends javax.swing.JFrame {
         navButtons.put(CARD_BORROW, btnBorrow);
         navButtons.put(CARD_STAFF, btnStaff);
         navButtons.put(CARD_REPORTS, btnReports);
+
+        btnChangePwd = new JButton("Đổi mật khẩu");
+        btnChangePwd.setCursor(hand);
+        btnChangePwd.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        btnChangePwd.addActionListener(e -> showChangePasswordDialog());
+        JPanel userBar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 10, 0));
+        userBar.setOpaque(false);
+        userBar.add(lblUserInfo);
+        userBar.add(btnChangePwd);
+        pnlHeader.add(userBar, BorderLayout.LINE_END);
     }
 
     private void initCardMetadata() {
@@ -112,7 +126,8 @@ public class MainFrame extends javax.swing.JFrame {
         staffPanel = new StaffPanel();
         registerPanel(CARD_STAFF, staffPanel);
 
-        registerPanel(CARD_REPORTS, createPlaceholder("Phân hệ Đăng nhập & Báo cáo Thống kê (chờ Văn Anh tích hợp J12-06/J12-10)"));
+        reportPanel = new ReportPanel();
+        registerPanel(CARD_REPORTS, reportPanel);
     }
 
     private JPanel createPlaceholder(String message) {
@@ -158,6 +173,9 @@ public class MainFrame extends javax.swing.JFrame {
         if (CARD_STAFF.equals(cardKey) && staffPanel != null) {
             staffPanel.reload();
         }
+        if (CARD_REPORTS.equals(cardKey) && reportPanel != null) {
+            reportPanel.reload();
+        }
     }
 
     public void setCurrentUser(String fullName, String role) {
@@ -165,10 +183,69 @@ public class MainFrame extends javax.swing.JFrame {
     }
     
     public void applySession(User user) {
-    if (user != null) {
-        setCurrentUser(user.getFullName(), user.getRole());
+        this.currentUser = user;
+        if (user != null) {
+            setCurrentUser(user.getFullName(), user.getRole());
+            boolean isAdmin = "Admin".equalsIgnoreCase(user.getRole());
+            if (btnStaff != null) {
+                btnStaff.setVisible(isAdmin);
+            }
+            if (!isAdmin && staffPanel != null && staffPanel.isVisible()) {
+                showCard(CARD_BORROW);
+            }
+        }
     }
-}
+
+    public boolean isStaffMenuVisible() {
+        return btnStaff != null && btnStaff.isVisible();
+    }
+
+    private void showChangePasswordDialog() {
+        if (currentUser == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Vui lòng đăng nhập qua LoginFrame để đổi mật khẩu tài khoản hiện tại.",
+                    "Chưa có phiên đăng nhập", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        javax.swing.JPasswordField txtNew = new javax.swing.JPasswordField(18);
+        javax.swing.JPasswordField txtConfirm = new javax.swing.JPasswordField(18);
+        JPanel form = new JPanel(new java.awt.GridLayout(2, 2, 8, 8));
+        form.add(new JLabel("Mật khẩu mới:"));
+        form.add(txtNew);
+        form.add(new JLabel("Xác nhận mật khẩu:"));
+        form.add(txtConfirm);
+        int res = JOptionPane.showConfirmDialog(this, form,
+                "Đổi mật khẩu - " + currentUser.getUsername(),
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (res != JOptionPane.OK_OPTION) {
+            return;
+        }
+        String newPwd = new String(txtNew.getPassword()).trim();
+        String confirmPwd = new String(txtConfirm.getPassword()).trim();
+        if (newPwd.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Mật khẩu mới không được để trống.",
+                    "Thiếu thông tin", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (!newPwd.equals(confirmPwd)) {
+            JOptionPane.showMessageDialog(this, "Mật khẩu xác nhận không khớp.",
+                    "Không khớp", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        try {
+            boolean ok = new AuthDAO().changePassword(currentUser.getUserId(), newPwd);
+            if (ok) {
+                JOptionPane.showMessageDialog(this, "Đã đổi mật khẩu thành công!",
+                        "Thành công", JOptionPane.INFORMATION_MESSAGE);
+            } else {
+                JOptionPane.showMessageDialog(this, "Không tìm thấy tài khoản để cập nhật.",
+                        "Thất bại", JOptionPane.ERROR_MESSAGE);
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Lỗi đổi mật khẩu:\n" + ex.getMessage(),
+                    "Lỗi cơ sở dữ liệu", JOptionPane.ERROR_MESSAGE);
+        }
+    }
 
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
@@ -358,6 +435,7 @@ public class MainFrame extends javax.swing.JFrame {
         );
         if (choice == JOptionPane.YES_OPTION) {
             dispose();
+            SwingUtilities.invokeLater(() -> new LoginFrame().setVisible(true));
         }
     }//GEN-LAST:event_btnLogoutActionPerformed
 
