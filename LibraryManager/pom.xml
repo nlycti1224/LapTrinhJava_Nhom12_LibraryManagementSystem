@@ -15,7 +15,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>17</maven.compiler.release>
-        <exec.mainClass>com.nhom12.library.ui.MainFrame</exec.mainClass>
+        <exec.mainClass>com.nhom12.library.ui.LoginFrame</exec.mainClass>
     </properties>
 
     <dependencies>

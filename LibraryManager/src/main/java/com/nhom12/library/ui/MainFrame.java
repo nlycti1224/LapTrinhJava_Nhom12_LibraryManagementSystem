@@ -186,6 +186,9 @@ public class MainFrame extends javax.swing.JFrame {
         this.currentUser = user;
         if (user != null) {
             setCurrentUser(user.getFullName(), user.getRole());
+            if (borrowPanel != null) {
+                borrowPanel.setCurrentUserId(user.getUserId());
+            }
             boolean isAdmin = "Admin".equalsIgnoreCase(user.getRole());
             if (btnStaff != null) {
                 btnStaff.setVisible(isAdmin);
@@ -446,7 +449,7 @@ public class MainFrame extends javax.swing.JFrame {
         UIManager.put("TextComponent.arc", 8);
 
         SwingUtilities.invokeLater(() -> {
-            new MainFrame().setVisible(true);
+            new LoginFrame().setVisible(true);
         });
     }
 
